@@ -54,3 +54,41 @@ Run `make validate` before considering a task complete. If hooks modify files,
 review the changes and rerun `make validate` until it passes cleanly. Also run
 the affected tests for the files or behavior you changed. Use `make check` when
 you need a read-only verification pass.
+
+## Cursor Cloud specific instructions
+
+### Environment prerequisites
+
+- **uv** must be on `$PATH`. The update script installs it if missing, but if
+  you need it in a fresh shell, run: `export PATH="$HOME/.local/bin:$PATH"`.
+- Python 3.10+ is required (the VM ships Python 3.12).
+
+### Running services
+
+Docling is a library/CLI, not a long-running server. There is no service to
+start. The core hello-world flow is:
+
+```bash
+uv run docling tests/data/pdf/2206.01062.pdf   # CLI conversion
+uv run python -c "from docling.document_converter import DocumentConverter; ..."  # SDK
+```
+
+### Testing
+
+- `make test` (alias for `uv run pytest -v`) runs the full suite.
+- Tests marked `ml_ocr`, `ml_pdf_model`, `ml_vlm`, and `ml_asr` download large
+  models; exclude them for faster iteration:
+  `uv run pytest -m "not (ml_ocr or ml_pdf_model or ml_vlm or ml_asr)"`.
+- `make check` runs all linters/formatters in read-only mode (ruff, ty, tach,
+  dprint, lock check). `make validate` runs the same hooks in mutating mode on
+  changed files.
+
+### Gotchas
+
+- The `onnxruntime-gpu` package installs NVIDIA CUDA libraries (~2 GB). On
+  CPU-only VMs this is harmless but slow to download; it is pulled in via the
+  `all` extras group which `make setup` enables.
+- `dprint` is shipped as a Python wrapper (`dprint-py`); no separate binary
+  install is needed.
+- `prek` replaces `pre-commit`; hooks are defined in `.pre-commit-config.yaml`
+  but executed via `uv run prek run`.
