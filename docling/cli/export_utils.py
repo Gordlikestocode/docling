@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from docling.datamodel.base_models import OutputFormat
 _OUTPUT_FORMATS_NOT_SUPPORTING_IMAGE_EMBEDDING = frozenset(
     {
         OutputFormat.TEXT,
+        OutputFormat.TYPESCRIPT,
         OutputFormat.DOCTAGS,
         OutputFormat.VTT,
     }
@@ -28,6 +30,14 @@ def _split_list(raw: str | None) -> list[str] | None:
     if raw is None:
         return None
     return re.split(r"[;,]", raw)
+
+
+def _format_text_as_typescript(text: str) -> str:
+    text_literal = json.dumps(text)
+    return (
+        f"export const documentText: string = {text_literal};\n\n"
+        "export default documentText;\n"
+    )
 
 
 def _is_empty_output(path: Path) -> bool:
