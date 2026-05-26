@@ -4,7 +4,11 @@ import pytest
 from docling_core.types.doc import ImageRefMode
 from typer.testing import CliRunner
 
-from docling.cli.export_utils import _should_generate_export_images, _split_list
+from docling.cli.export_utils import (
+    _format_text_as_typescript,
+    _should_generate_export_images,
+    _split_list,
+)
 from docling.cli.main import app
 from docling.datamodel.base_models import OutputFormat
 
@@ -76,6 +80,7 @@ def test_export_documents_marks_empty_markdown_as_failure(tmp_path):
         show_layout=False,
         export_md=True,
         export_txt=False,
+        export_ts=False,
         export_doctags=False,
         export_vtt=False,
         print_timings=False,
@@ -136,6 +141,7 @@ def test_export_documents_marks_stat_errors_as_failure(tmp_path, monkeypatch):
         show_layout=False,
         export_md=True,
         export_txt=False,
+        export_ts=False,
         export_doctags=False,
         export_vtt=False,
         print_timings=False,
@@ -151,7 +157,11 @@ def test_export_documents_marks_stat_errors_as_failure(tmp_path, monkeypatch):
     ("image_export_mode", "to_formats", "expected"),
     [
         (ImageRefMode.PLACEHOLDER, [OutputFormat.JSON], False),
-        (ImageRefMode.EMBEDDED, [OutputFormat.TEXT, OutputFormat.DOCTAGS], False),
+        (
+            ImageRefMode.EMBEDDED,
+            [OutputFormat.TEXT, OutputFormat.TYPESCRIPT, OutputFormat.DOCTAGS],
+            False,
+        ),
         (ImageRefMode.EMBEDDED, [OutputFormat.MARKDOWN], True),
         (
             ImageRefMode.EMBEDDED,
@@ -167,6 +177,7 @@ def test_should_generate_export_images(image_export_mode, to_formats, expected):
 def test_image_export_policy_covers_all_output_formats():
     non_image_export_formats = {
         OutputFormat.TEXT,
+        OutputFormat.TYPESCRIPT,
         OutputFormat.DOCTAGS,
         OutputFormat.VTT,
     }
@@ -179,6 +190,69 @@ def test_image_export_policy_covers_all_output_formats():
 def test_split_list_handles_none_and_delimiters():
     assert _split_list(None) is None
     assert _split_list("a,b;c") == ["a", "b", "c"]
+
+
+def test_format_text_as_typescript_escapes_parsed_text():
+    text = 'Heading\nHe said "hello" and used \\slashes\\. Let\u2019s go.'
+
+    assert _format_text_as_typescript(text) == (
+        'export const documentText: string = "Heading\\nHe said \\"hello\\" '
+        'and used \\\\slashes\\\\. Let\\u2019s go.";\n\n'
+        "export default documentText;\n"
+    )
+
+
+def test_export_documents_writes_typescript_from_parsed_text(tmp_path):
+    from docling.cli.main import export_documents
+    from docling.datamodel.base_models import ConversionStatus, InputFormat
+    from docling.datamodel.document import (
+        ConversionResult,
+        InputDocument,
+        _DummyBackend,
+    )
+
+    input_path = tmp_path / "input.pdf"
+    input_path.write_bytes(b"%PDF-1.4")
+
+    input_doc = InputDocument(
+        path_or_stream=input_path,
+        format=InputFormat.PDF,
+        backend=_DummyBackend,
+    )
+    conv_res = ConversionResult(input=input_doc)
+    conv_res.status = ConversionStatus.SUCCESS
+
+    class DummyDocument:
+        def export_to_text(self):
+            return 'Parsed "text"\nwith newlines'
+
+    conv_res.document = DummyDocument()
+
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+
+    export_documents(
+        [conv_res],
+        output_dir=output_dir,
+        export_json=False,
+        export_yaml=False,
+        export_html=False,
+        export_html_split_page=False,
+        show_layout=False,
+        export_md=False,
+        export_txt=False,
+        export_ts=True,
+        export_doctags=False,
+        export_vtt=False,
+        print_timings=False,
+        export_timings=False,
+        image_export_mode=ImageRefMode.EMBEDDED,
+    )
+
+    assert (output_dir / "input.ts").read_text(encoding="utf-8") == (
+        'export const documentText: string = "Parsed \\"text\\"\\nwith newlines";\n\n'
+        "export default documentText;\n"
+    )
 
 
 def test_cli_audio_auto_detection(tmp_path):

@@ -37,5 +37,6 @@ Schema-specific support:
 | Markdown | |
 | JSON | Lossless serialization of Docling Document |
 | Text | Plain text, i.e. without Markdown markers |
+| TypeScript | Parsed plain text as an exported TypeScript string module |
 | [Doctags](https://arxiv.org/pdf/2503.11576) | Markup format for efficiently representing the full content and layout characteristics of a document |
 | WebVTT | Web Video Text Tracks format for displaying timed text |

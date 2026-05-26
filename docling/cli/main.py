@@ -45,6 +45,7 @@ from docling.backend.mets_gbs_backend import MetsGbsDocumentBackend
 from docling.backend.pdf_backend import PdfDocumentBackend
 from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
 from docling.cli.export_utils import (
+    _format_text_as_typescript,
     _is_empty_output,
     _should_generate_export_images,
     _split_list,
@@ -241,6 +242,7 @@ def export_documents(
     show_layout: bool,
     export_md: bool,
     export_txt: bool,
+    export_ts: bool,
     export_doctags: bool,
     export_vtt: bool,
     print_timings: bool,
@@ -313,6 +315,16 @@ def export_documents(
                     filename=fname,
                     strict_text=True,
                     image_mode=ImageRefMode.PLACEHOLDER,
+                )
+
+            # Export TypeScript format:
+            if export_ts:
+                fname = output_dir / f"{doc_filename}.ts"
+                _log.info(f"writing TypeScript output to {fname}")
+                parsed_text = conv_res.document.export_to_text()
+                fname.write_text(
+                    _format_text_as_typescript(parsed_text),
+                    encoding="utf-8",
                 )
 
             # Export Markdown format:
@@ -746,6 +758,7 @@ def convert(  # noqa: C901
         export_html_split_page = OutputFormat.HTML_SPLIT_PAGE in to_formats
         export_md = OutputFormat.MARKDOWN in to_formats
         export_txt = OutputFormat.TEXT in to_formats
+        export_ts = OutputFormat.TYPESCRIPT in to_formats
         export_doctags = OutputFormat.DOCTAGS in to_formats
         export_vtt = OutputFormat.VTT in to_formats
 
@@ -991,6 +1004,7 @@ def convert(  # noqa: C901
             show_layout=show_layout,
             export_md=export_md,
             export_txt=export_txt,
+            export_ts=export_ts,
             export_doctags=export_doctags,
             export_vtt=export_vtt,
             print_timings=profiling,

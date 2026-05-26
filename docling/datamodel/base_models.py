@@ -85,6 +85,7 @@ class OutputFormat(str, Enum):
     HTML = "html"
     HTML_SPLIT_PAGE = "html_split_page"
     TEXT = "text"
+    TYPESCRIPT = "ts"
     DOCTAGS = "doctags"
     VTT = "vtt"
 
